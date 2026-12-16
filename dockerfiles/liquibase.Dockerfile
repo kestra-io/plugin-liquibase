@@ -1,5 +1,5 @@
-# lpm releases lag behind Go security fixes, so build it with the latest Go 1.26 patch.
-FROM --platform=$BUILDPLATFORM golang:1.26 AS lpm
+# lpm releases lag behind Go security fixes, so build it with a patched Go.
+FROM --platform=$BUILDPLATFORM golang:1.26.12@sha256:5f240956f965ebed294243ca174e775f8357e25d3a7bce8923d69c0909b08f7f AS lpm
 ARG TARGETARCH
 # v0.3.9
 ADD https://github.com/liquibase/liquibase-package-manager.git#da366fdecd72f6afc29e60624fa28bfc62398fec /src
