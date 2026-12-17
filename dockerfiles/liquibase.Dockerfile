@@ -1,25 +1,18 @@
+# lpm releases lag behind Go security fixes, so build it with a patched Go.
+FROM --platform=$BUILDPLATFORM golang:1.26.12@sha256:5f240956f965ebed294243ca174e775f8357e25d3a7bce8923d69c0909b08f7f AS lpm
+ARG TARGETARCH
+# v0.3.9
+ADD https://github.com/liquibase/liquibase-package-manager.git#da366fdecd72f6afc29e60624fa28bfc62398fec /src
+WORKDIR /src
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /lpm ./cmd/lpm
+
 FROM liquibase/liquibase:latest
 LABEL org.opencontainers.image.source=https://github.com/kestra-io/plugin-liquibase
 LABEL org.opencontainers.image.description="Liquibase OSS image with common JDBC drivers pre-installed (Postgres, MySQL, MariaDB, MSSQL, DB2, Sybase, SQLite)."
 
-# The base image ships an lpm built with an older Go, so replace it with a patched release.
-ARG LPM_VERSION=0.3.8
-ARG LPM_SHA256=2ad35eac660043579c97fb5dfe65a2c64ae0b32932b2deb6804b88bfd348b73e
-ARG LPM_SHA256_ARM=07ae0027b1f51bcad939d451ebed5ba112335f2429274343ce99382a4494e8ae
 USER root
-RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends unzip && \
-    arch="$(dpkg --print-architecture)" && \
-    case "$arch" in \
-    amd64) DOWNLOAD_ARCH="" ;; \
-    arm64) DOWNLOAD_ARCH="-arm64" && LPM_SHA256=$LPM_SHA256_ARM ;; \
-    *) echo >&2 "error: unsupported architecture '$arch'" && exit 1 ;; \
-    esac && \
-    wget -q -O /tmp/lpm.zip "https://github.com/liquibase/liquibase-package-manager/releases/download/v${LPM_VERSION}/lpm-${LPM_VERSION}-linux${DOWNLOAD_ARCH}.zip" && \
-    echo "$LPM_SHA256 */tmp/lpm.zip" | sha256sum -c - && \
-    unzip -o /tmp/lpm.zip -d /liquibase/bin/ && \
-    rm /tmp/lpm.zip && \
-    apt-get purge -y --auto-remove unzip && rm -rf /var/lib/apt/lists/* && \
-    lpm --version
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+COPY --from=lpm /lpm /liquibase/bin/lpm
 USER liquibase:liquibase
 
 # we add common drivers with Liquibase Package Manager (LPM)
